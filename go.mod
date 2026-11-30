@@ -1,3 +1,3 @@
-module github.com/praxiscodeio/runner-smoke-credit-card-validator
+module credit-card-validator
 
-go 1.22
+go 1.25
