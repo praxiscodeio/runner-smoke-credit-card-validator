@@ -1,107 +1,71 @@
 package main
 
 import (
-	"bufio"
 	"fmt"
-	"os"
 	"strings"
 )
 
-// Bank describes an issuer by the prefix its card numbers start with.
 type Bank struct {
 	Name   string
 	Prefix string
 }
 
-// Matches reports whether the card number belongs to this bank.
-func (b Bank) Matches(cardNumber string) bool {
-	return strings.HasPrefix(cardNumber, b.Prefix)
-}
-
-const defaultCard = "4000123456789017"
-
 func main() {
-	banks, err := loadBankData("banks.txt")
-	if err != nil {
-		fmt.Println("Ошибка: не удалось загрузить список банков:", err)
-		return
-	}
-	fmt.Printf("Загружено банков: %d\n", len(banks))
-
-	cardNumber := defaultCard
-	if len(os.Args) > 1 {
-		cardNumber = os.Args[1]
+	banks := []Bank{
+		{Name: "Lunar Bank", Prefix: "4000"},
+		{Name: "Mars Credit Union", Prefix: "5000"},
+		{Name: "Venus Express", Prefix: "6000"},
 	}
 
-	fmt.Println("Карта", cardNumber, "валидна по Луну:", LuhnCheck(cardNumber))
+	cardNumber := "4000123456789017"
 
-	if bank := DetectBank(cardNumber, banks); bank != nil {
-		fmt.Println("Банк:", bank.Name)
+	fmt.Println("Валиден по Луне:", LuhnCheck(cardNumber))
+
+	bank := DetectBank(cardNumber, banks)
+	if bank == nil {
+		fmt.Println("Банк: не определён")
 	} else {
-		fmt.Println("Банк не определён")
+		fmt.Println("Банк:", bank.Name)
 	}
 }
 
-// loadBankData reads "Name,Prefix" lines from path.
-func loadBankData(path string) ([]Bank, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return nil, fmt.Errorf("open banks file: %w", err)
+func LuhnCheck(cardNumber string) bool {
+	if cardNumber == "" {
+		return false
 	}
-	defer f.Close()
 
-	banks := make([]Bank, 0, 8)
-	sc := bufio.NewScanner(f)
-	lineNo := 0
-	for sc.Scan() {
-		lineNo++
-		raw := strings.TrimSpace(sc.Text())
-		if raw == "" {
-			continue
+	sum := 0
+	double := false
+
+	for i := len(cardNumber) - 1; i >= 0; i-- {
+		c := cardNumber[i]
+		if c < '0' || c > '9' {
+			return false
 		}
-		fields := strings.Split(raw, ",")
-		if len(fields) != 2 {
-			return nil, fmt.Errorf("line %d: expected Name,Prefix, got %q", lineNo, raw)
+		digit := int(c - '0')
+
+		if double {
+			digit *= 2
+			if digit > 9 {
+				digit -= 9
+			}
 		}
-		banks = append(banks, Bank{
-			Name:   strings.TrimSpace(fields[0]),
-			Prefix: strings.TrimSpace(fields[1]),
-		})
+
+		sum += digit
+		double = !double
 	}
-	if err := sc.Err(); err != nil {
-		return nil, fmt.Errorf("read banks file: %w", err)
-	}
-	return banks, nil
+
+	return sum%10 == 0
 }
 
-// DetectBank returns the first bank whose prefix matches, or nil.
 func DetectBank(cardNumber string, banks []Bank) *Bank {
+	if cardNumber == "" {
+		return nil
+	}
 	for i := range banks {
-		if banks[i].Matches(cardNumber) {
+		if strings.HasPrefix(cardNumber, banks[i].Prefix) {
 			return &banks[i]
 		}
 	}
 	return nil
-}
-
-// LuhnCheck validates a card number with the Luhn algorithm.
-func LuhnCheck(cardNumber string) bool {
-	if len(cardNumber) < 2 {
-		return false
-	}
-	sum := 0
-	for i, pos := len(cardNumber)-1, 0; i >= 0; i, pos = i-1, pos+1 {
-		d := int(cardNumber[i] - '0')
-		if d < 0 || d > 9 {
-			return false
-		}
-		if pos%2 == 1 {
-			d *= 2
-			if d > 9 {
-				d -= 9
-			}
-		}
-		sum += d
-	}
-	return sum%10 == 0
 }
